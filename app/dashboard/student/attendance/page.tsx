@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Record = { id: string; date: string; status: string };
+type AttendanceRecord = { id: string; date: string; status: string };
 
 const STATUS_COLOR: Record<string, string> = {
   PRESENT: "bg-sage/15 text-sage",
@@ -13,7 +13,7 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 export default function StudentAttendancePage() {
-  const [records, setRecords] = useState<Record[]>([]);
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
