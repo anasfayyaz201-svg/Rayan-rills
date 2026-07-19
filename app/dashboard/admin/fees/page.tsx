@@ -9,6 +9,7 @@ type Student = { id: string; name: string; rollNumber: string; section?: Section
 type FeeStructure = { id: string; className: string; amount: number; frequency: string; category: string };
 type Voucher = {
   id: string;
+  voucherNumber: number;
   amountDue: number;
   amountPaid: number;
   status: string;
@@ -42,6 +43,10 @@ export default function FeesPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sessionLabel, setSessionLabel] = useState("");
+  const [schoolSettings, setSchoolSettings] = useState<{
+    schoolName: string; address: string | null; phone: string | null;
+    bankName: string | null; bankAccountTitle: string | null; bankAccountNumber: string | null;
+  } | null>(null);
 
   const [structForm, setStructForm] = useState({ className: "", amount: "", frequency: "Monthly", category: "Tuition" });
   const [voucherForm, setVoucherForm] = useState({ studentId: "", feeStructureId: "", dueDate: "" });
@@ -69,6 +74,7 @@ export default function FeesPage() {
   useEffect(() => { loadData(); }, [loadData]);
   useEffect(() => {
     fetch("/api/sessions").then((r) => r.json()).then((d) => setSessionLabel(d.current?.label ?? ""));
+    fetch("/api/settings/school").then((r) => r.json()).then((d) => setSchoolSettings(d.settings));
   }, []);
 
   async function handleCreateStructure(e: React.FormEvent) {
@@ -465,7 +471,7 @@ export default function FeesPage() {
 
       {printGroup && (
         <div className="fixed inset-0 bg-ink/50 backdrop-blur-sm flex items-center justify-center z-20 px-4 py-8 overflow-y-auto">
-          <div className="max-w-2xl w-full">
+          <div className="max-w-6xl w-full">
             <div className="flex justify-end gap-2 mb-3 print:hidden">
               <button onClick={() => window.print()} className="flex items-center gap-2 rounded-md bg-ink px-4 py-2.5 text-paper text-sm font-medium hover:bg-ink/90">
                 <Printer size={15} /> Print
@@ -474,23 +480,26 @@ export default function FeesPage() {
                 Close
               </button>
             </div>
-            <FeeVoucherDocument
-              sessionLabel={sessionLabel}
-              studentName={printGroup[0].student.name}
-              rollNumber={printGroup[0].student.rollNumber}
-              className={printGroup[0].student.section?.class.name ?? ""}
-              sectionName={printGroup[0].student.section?.name ?? ""}
-              period={printGroup[0].period ?? "One-time"}
-              dueDate={printGroup[0].dueDate}
-              issueDate={printGroup[0].dueDate}
-              lineItems={printGroup.map((v) => ({
-                id: v.id,
-                category: v.feeStructure.category,
-                amountDue: v.amountDue,
-                amountPaid: v.amountPaid,
-                status: v.status,
-              }))}
-            />
+            {schoolSettings && (
+              <FeeVoucherDocument
+                school={schoolSettings}
+                voucherNumber={printGroup[0].voucherNumber}
+                sessionLabel={sessionLabel}
+                studentName={printGroup[0].student.name}
+                rollNumber={printGroup[0].student.rollNumber}
+                className={printGroup[0].student.section?.class.name ?? ""}
+                sectionName={printGroup[0].student.section?.name ?? ""}
+                period={printGroup[0].period ?? "One-time"}
+                dueDate={printGroup[0].dueDate}
+                lineItems={printGroup.map((v) => ({
+                  id: v.id,
+                  category: v.feeStructure.category,
+                  amountDue: v.amountDue,
+                  amountPaid: v.amountPaid,
+                  status: v.status,
+                }))}
+              />
+            )}
           </div>
         </div>
       )}

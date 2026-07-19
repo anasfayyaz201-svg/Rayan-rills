@@ -183,43 +183,64 @@ async function main() {
   });
 
   // --- Fee structure + voucher ---
-  const feeStructure = await prisma.feeStructure.create({
-    data: { className: "Grade 9", amount: 15000, frequency: "Monthly", category: "Tuition" },
+  let feeStructure = await prisma.feeStructure.findFirst({
+    where: { className: "Grade 9", category: "Tuition" },
   });
-  await prisma.feeVoucher.create({
-    data: {
-      studentId: student1User.student!.id,
-      feeStructureId: feeStructure.id,
-      sessionId: session.id,
-      amountDue: 15000,
-      dueDate: new Date("2026-08-10"),
-      status: "UNPAID",
-    },
+  if (!feeStructure) {
+    feeStructure = await prisma.feeStructure.create({
+      data: { className: "Grade 9", amount: 15000, frequency: "Monthly", category: "Tuition" },
+    });
+  }
+
+  const existingVoucher = await prisma.feeVoucher.findFirst({
+    where: { studentId: student1User.student!.id, feeStructureId: feeStructure.id },
   });
+  if (!existingVoucher) {
+    await prisma.feeVoucher.create({
+      data: {
+        studentId: student1User.student!.id,
+        feeStructureId: feeStructure.id,
+        sessionId: session.id,
+        amountDue: 15000,
+        dueDate: new Date("2026-08-10"),
+        status: "UNPAID",
+      },
+    });
+  }
 
   // --- Admission enquiry sample ---
-  await prisma.admission.create({
-    data: {
-      applicantName: "Zainab Malik",
-      appliedFor: "Grade 9",
-      sessionId: session.id,
-      stage: "ENQUIRY",
-      source: "Online",
-      guardianName: "Malik family",
-    },
+  const existingAdmission = await prisma.admission.findFirst({
+    where: { applicantName: "Zainab Malik", appliedFor: "Grade 9" },
   });
+  if (!existingAdmission) {
+    await prisma.admission.create({
+      data: {
+        applicantName: "Zainab Malik",
+        appliedFor: "Grade 9",
+        sessionId: session.id,
+        stage: "ENQUIRY",
+        source: "Online",
+        guardianName: "Malik family",
+      },
+    });
+  }
 
   // --- Walk-in inquiry sample ---
-  await prisma.inquiry.create({
-    data: {
-      visitorName: "Mr. Farooq",
-      phone: "0300-1234567",
-      studentName: "Bilal Farooq",
-      studentAge: 11,
-      interestedIn: "Grade 6",
-      notes: "Asked about transport fee and school timings.",
-    },
+  const existingInquiry = await prisma.inquiry.findFirst({
+    where: { visitorName: "Mr. Farooq", studentName: "Bilal Farooq" },
   });
+  if (!existingInquiry) {
+    await prisma.inquiry.create({
+      data: {
+        visitorName: "Mr. Farooq",
+        phone: "0300-1234567",
+        studentName: "Bilal Farooq",
+        studentAge: 11,
+        interestedIn: "Grade 6",
+        notes: "Asked about transport fee and school timings.",
+      },
+    });
+  }
 
   console.log("Seed complete.");
   console.log("Login credentials (all use password: Password123!):");

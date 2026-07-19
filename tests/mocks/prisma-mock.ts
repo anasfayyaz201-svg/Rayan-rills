@@ -281,9 +281,9 @@ function makeModel(name: string, tables: Tables, nextId: () => string) {
         Object.assign(row, update);
         return row;
       }
-      row = { id: nextId(), ...create };
-      rows().push(row);
-      return row;
+      const newRow: Row = { id: nextId(), ...create };
+      rows().push(newRow);
+      return newRow;
     },
     delete: async ({ where }: any) => {
       const idx = rows().findIndex((r) => r.id === where.id);

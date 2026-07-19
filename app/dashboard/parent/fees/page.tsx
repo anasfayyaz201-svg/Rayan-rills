@@ -7,12 +7,18 @@ import { FeeVoucherDocument } from "@/components/fees/FeeVoucherDocument";
 
 type Voucher = {
   id: string;
+  voucherNumber: number;
   amountDue: number;
   amountPaid: number;
   status: string;
   dueDate: string;
   period: string | null;
   feeStructure: { category: string };
+};
+
+type SchoolSettings = {
+  schoolName: string; address: string | null; phone: string | null;
+  bankName: string | null; bankAccountTitle: string | null; bankAccountNumber: string | null;
 };
 
 const STATUS_COLOR: Record<string, string> = {
@@ -28,6 +34,7 @@ export default function ParentFeesPage() {
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [loading, setLoading] = useState(true);
   const [sessionLabel, setSessionLabel] = useState("");
+  const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
   const [printGroup, setPrintGroup] = useState<Voucher[] | null>(null);
 
   useEffect(() => {
@@ -41,6 +48,7 @@ export default function ParentFeesPage() {
 
   useEffect(() => {
     fetch("/api/sessions").then((r) => r.json()).then((d) => setSessionLabel(d.current?.label ?? ""));
+    fetch("/api/settings/school").then((r) => r.json()).then((d) => setSchoolSettings(d.settings));
   }, []);
 
   function openPrintGroup(voucher: Voucher) {
@@ -92,9 +100,9 @@ export default function ParentFeesPage() {
         </table>
       </div>
 
-      {printGroup && activeChild && (
+      {printGroup && activeChild && schoolSettings && (
         <div className="fixed inset-0 bg-ink/50 backdrop-blur-sm flex items-center justify-center z-20 px-4 py-8 overflow-y-auto">
-          <div className="max-w-2xl w-full">
+          <div className="max-w-6xl w-full">
             <div className="flex justify-end gap-2 mb-3 print:hidden">
               <button onClick={() => window.print()} className="flex items-center gap-2 rounded-md bg-ink px-4 py-2.5 text-paper text-sm font-medium hover:bg-ink/90">
                 <Printer size={15} /> Print
@@ -104,6 +112,8 @@ export default function ParentFeesPage() {
               </button>
             </div>
             <FeeVoucherDocument
+              school={schoolSettings}
+              voucherNumber={printGroup[0].voucherNumber}
               sessionLabel={sessionLabel}
               studentName={activeChild.name}
               rollNumber={activeChild.rollNumber}
@@ -111,7 +121,6 @@ export default function ParentFeesPage() {
               sectionName={sectionName}
               period={printGroup[0].period ?? "One-time"}
               dueDate={printGroup[0].dueDate}
-              issueDate={printGroup[0].dueDate}
               lineItems={printGroup.map((v) => ({
                 id: v.id,
                 category: v.feeStructure.category,

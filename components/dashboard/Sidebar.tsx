@@ -19,6 +19,7 @@ import {
   GraduationCap,
   LogOut,
   Phone,
+  Settings,
 } from "lucide-react";
 
 const ADMIN_NAV = [
@@ -39,6 +40,7 @@ const ADMIN_NAV = [
   { href: "/dashboard/admin/datesheets", label: "Test System", icon: FileText },
   { href: "/dashboard/admin/fees", label: "Fee Voucher", icon: Wallet },
   { href: "/dashboard/admin/messages", label: "Internal & External Commn", icon: MessageSquare },
+  { href: "/dashboard/admin/settings", label: "School Settings", icon: Settings },
 ];
 
 // Super Admin gets everything Admin gets, plus the ability to manage other

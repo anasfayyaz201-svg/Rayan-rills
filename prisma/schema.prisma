@@ -137,6 +137,18 @@ model Admin {
 // SCHOOL STRUCTURE
 // ============================================================
 
+model SchoolSettings {
+  id                String   @id @default("singleton")
+  schoolName        String   @default("Ledger School")
+  address           String?
+  phone             String?
+  bankName          String?
+  bankAccountTitle  String?
+  bankAccountNumber String?
+  contactEmail      String?
+  updatedAt         DateTime @updatedAt
+}
+
 model Session {
   id        String   @id @default(cuid())
   label     String   @unique // e.g. "2026-27"
@@ -477,6 +489,7 @@ model FeeStructure {
 
 model FeeVoucher {
   id             String           @id @default(cuid())
+  voucherNumber  Int              @unique @default(autoincrement())
   studentId      String
   student        Student          @relation(fields: [studentId], references: [id])
   feeStructureId String
