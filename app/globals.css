@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #0F1826;
+  --ink-soft: #1A2740;
+  --paper: #FAF7F0;
+  --paper-dim: #F1ECE0;
+  --brass: #C9A227;
+  --brass-light: #E4C766;
+  --brass-dark: #9C7A18;
+  --sage: #52705F;
+  --sage-light: #6E8F7C;
+  --rule: #E3DCC8;
+  --text: #14181F;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-paper: var(--paper);
+  --color-paper-dim: var(--paper-dim);
+  --color-brass: var(--brass);
+  --color-brass-light: var(--brass-light);
+  --color-brass-dark: var(--brass-dark);
+  --color-sage: var(--sage);
+  --color-sage-light: var(--sage-light);
+  --color-rule: var(--rule);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+}
+
+body {
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display), serif;
+}
+
+.font-mono {
+  font-family: var(--font-mono), monospace;
+}
+
+.ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 47px,
+    var(--rule) 47px,
+    var(--rule) 48px
+  );
+}
+
+.surface-card {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0.625rem;
+  box-shadow:
+    0 1px 2px rgba(15, 24, 38, 0.04),
+    0 4px 12px rgba(15, 24, 38, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.surface-card:hover {
+  box-shadow:
+    0 2px 4px rgba(15, 24, 38, 0.06),
+    0 12px 24px rgba(15, 24, 38, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+.gradient-brass {
+  background: linear-gradient(135deg, var(--brass-light) 0%, var(--brass) 55%, var(--brass-dark) 100%);
+}
+
+.gradient-ink {
+  background: linear-gradient(160deg, var(--ink-soft) 0%, var(--ink) 100%);
+}
+
+.btn-primary {
+  background: linear-gradient(160deg, var(--ink-soft) 0%, var(--ink) 100%);
+  color: var(--paper);
+  box-shadow:
+    0 1px 2px rgba(15, 24, 38, 0.2),
+    0 6px 16px rgba(15, 24, 38, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  transition: box-shadow 0.2s ease, transform 0.15s ease, filter 0.2s ease;
+}
+.btn-primary:hover {
+  filter: brightness(1.08);
+  box-shadow:
+    0 2px 4px rgba(15, 24, 38, 0.24),
+    0 10px 24px rgba(15, 24, 38, 0.24),
+    0 1px 0 rgba(255, 255, 255, 0.1) inset;
+  transform: translateY(-1px);
+}
+.btn-primary:active {
+  transform: translateY(0);
+  filter: brightness(0.97);
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, var(--brass-light) 0%, var(--brass) 55%, var(--brass-dark) 100%);
+  color: #23180A;
+  box-shadow:
+    0 1px 2px rgba(156, 122, 24, 0.25),
+    0 6px 18px rgba(201, 162, 39, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  transition: box-shadow 0.2s ease, transform 0.15s ease, filter 0.2s ease;
+}
+.btn-gold:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    0 2px 6px rgba(156, 122, 24, 0.3),
+    0 12px 28px rgba(201, 162, 39, 0.4),
+    0 1px 0 rgba(255, 255, 255, 0.4) inset;
+  transform: translateY(-1px);
+}
+.btn-gold:active {
+  transform: translateY(0);
+}
+
+.glow-brass {
+  background: radial-gradient(circle, rgba(201, 162, 39, 0.35) 0%, transparent 70%);
+  filter: blur(40px);
+}
+.glow-sage {
+  background: radial-gradient(circle, rgba(82, 112, 95, 0.3) 0%, transparent 70%);
+  filter: blur(40px);
+}
+
+.content-bg {
+  background-color: #F2EEE1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-row {
+    animation: revealRow 0.5s ease-out both;
+  }
+}
+
+@keyframes revealRow {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

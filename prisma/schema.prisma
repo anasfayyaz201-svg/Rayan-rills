@@ -1,0 +1,584 @@
+// ============================================================
+// SCHOOL CMS — FULL DATABASE SCHEMA
+// Postgres via Prisma
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LEAVE
+  LATE
+  HALF_DAY
+}
+
+enum SubmissionStatus {
+  NOT_SUBMITTED
+  SUBMITTED
+  LATE
+  GRADED
+  MISSING
+}
+
+enum AdmissionStage {
+  ENQUIRY
+  ACTIVE
+  WON        // enrolled
+  PASSIVE    // dropped / lost
+}
+
+enum FeeVoucherStatus {
+  UNPAID
+  PAID
+  PARTIALLY_PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CONVERTED
+  CLOSED
+}
+
+enum AssessmentType {
+  QUIZ
+  EXAM
+  ASSIGNMENT
+}
+
+enum ChatThreadType {
+  TEACHER_PARENT
+  TEACHER_STUDENT
+  ADMIN_TEACHER
+  ANNOUNCEMENT
+}
+
+// ============================================================
+// CORE AUTH / USER TABLE
+// ============================================================
+
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  passwordHash  String
+  role          Role
+  status        UserStatus @default(ACTIVE)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  lastLoginAt   DateTime?
+
+  // Role-specific profile relations (only one will be non-null per user)
+  superAdmin    SuperAdmin?
+  admin         Admin?
+  teacher       Teacher?
+  student       Student?
+  parent        Parent?
+
+  auditLogs     AuditLog[]     @relation("ActorLogs")
+  sentMessages  Message[]      @relation("MessageSender")
+  notifications Notification[]
+
+  @@index([role])
+  @@index([email])
+}
+
+model SuperAdmin {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String
+  phone  String?
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String?
+  createdBy String?  // userId of SuperAdmin who created this admin
+}
+
+// ============================================================
+// SCHOOL STRUCTURE
+// ============================================================
+
+model Session {
+  id        String   @id @default(cuid())
+  label     String   @unique // e.g. "2026-27"
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean  @default(false)
+
+  classes    Class[]
+  admissions Admission[]
+  feeVouchers FeeVoucher[]
+}
+
+model Class {
+  id        String @id @default(cuid())
+  name      String // e.g. "Grade 9"
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id])
+
+  sections  Section[]
+
+  @@unique([name, sessionId])
+}
+
+model Section {
+  id      String @id @default(cuid())
+  name    String // e.g. "A"
+  classId String
+  class   Class  @relation(fields: [classId], references: [id])
+
+  students          Student[]
+  timetableEntries  TimetableEntry[]
+  teacherAssignments TeacherSubjectAssignment[]
+  homework          Homework[]
+  assessments       Assessment[]
+
+  @@unique([name, classId])
+}
+
+model Subject {
+  id   String @id @default(cuid())
+  name String @unique
+  code String? @unique
+
+  teacherAssignments TeacherSubjectAssignment[]
+  timetableEntries   TimetableEntry[]
+  assessments        Assessment[]
+  syllabusItems      SyllabusItem[]
+  homework           Homework[]
+}
+
+model TeacherSubjectAssignment {
+  id        String  @id @default(cuid())
+  teacherId String
+  teacher   Teacher @relation(fields: [teacherId], references: [id])
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id])
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id])
+
+  @@unique([teacherId, subjectId, sectionId])
+}
+
+// ============================================================
+// TEACHERS
+// ============================================================
+
+model Teacher {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  phone        String?
+  gender       Gender?
+  employeeCode String   @unique
+  qualification String?
+  joiningDate  DateTime?
+  status       UserStatus @default(ACTIVE)
+
+  subjectAssignments TeacherSubjectAssignment[]
+  attendanceMarked   Attendance[]           @relation("MarkedByTeacher")
+  assessmentsCreated Assessment[]
+  gradedSubmissions  Submission[]           @relation("GradedByTeacher")
+  homeworkAssigned   Homework[]
+  chatThreads        ChatThreadParticipant[]
+  staffAttendance    StaffAttendance[]
+}
+
+// ============================================================
+// STUDENTS + PARENTS (with sibling linkage)
+// ============================================================
+
+model Student {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  rollNumber     String   @unique
+  gender         Gender?
+  dateOfBirth    DateTime?
+  admissionId    String?  @unique
+  admission      Admission? @relation(fields: [admissionId], references: [id])
+  sectionId      String
+  section        Section  @relation(fields: [sectionId], references: [id])
+  status         UserStatus @default(ACTIVE)
+  guardianName   String?  // quick record-keeping — not a login account
+  guardianPhone  String?
+
+  parentLinks       ParentStudentLink[]
+  attendanceRecords Attendance[]
+  submissions       Submission[]
+  feeVouchers       FeeVoucher[]
+  chatThreads       ChatThreadParticipant[]
+
+  @@index([sectionId])
+}
+
+model Parent {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String
+  phone  String?
+
+  studentLinks ParentStudentLink[]
+  chatThreads  ChatThreadParticipant[]
+}
+
+// Handles siblings: one parent -> many students, and (rare) one student -> many guardians
+model ParentStudentLink {
+  id        String  @id @default(cuid())
+  parentId  String
+  parent    Parent  @relation(fields: [parentId], references: [id])
+  studentId String
+  student   Student @relation(fields: [studentId], references: [id])
+  relation  String  @default("Guardian") // "Father", "Mother", "Guardian"
+
+  @@unique([parentId, studentId])
+}
+
+// ============================================================
+// ADMISSIONS (mirrors the Enquiry -> Active -> Won/Passive funnel)
+// ============================================================
+
+model Admission {
+  id           String         @id @default(cuid())
+  applicantName String
+  gender       Gender?
+  dateOfBirth  DateTime?
+  appliedFor   String         // class name applied for
+  sessionId    String
+  session      Session        @relation(fields: [sessionId], references: [id])
+  stage        AdmissionStage @default(ENQUIRY)
+  source       String?        // "Self", "Online", "Referral"
+  guardianName String?
+  guardianPhone String?
+  notes        String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  student      Student?
+
+  @@index([stage])
+  @@index([sessionId])
+}
+
+// A lightweight log of walk-in / phone visitors asking about admission —
+// distinct from Admission (the formal application funnel). Not every
+// visitor who asks about the school ends up submitting a real application,
+// but the school still wants a record that they visited.
+model Inquiry {
+  id             String        @id @default(cuid())
+  visitorName    String        // parent/guardian who visited
+  phone          String
+  email          String?
+  studentName    String?       // the prospective student's name, if given
+  studentAge     Int?
+  interestedIn   String?       // class/grade they asked about
+  notes          String?
+  status         InquiryStatus @default(NEW)
+  visitDate      DateTime      @default(now())
+  createdAt      DateTime      @default(now())
+
+  @@index([status])
+}
+
+// ============================================================
+// ATTENDANCE
+// ============================================================
+
+model Attendance {
+  id         String           @id @default(cuid())
+  studentId  String
+  student    Student          @relation(fields: [studentId], references: [id])
+  date       DateTime
+  status     AttendanceStatus
+  markedById String
+  markedBy   Teacher          @relation("MarkedByTeacher", fields: [markedById], references: [id])
+  remarks    String?
+  createdAt  DateTime         @default(now())
+
+  @@unique([studentId, date])
+  @@index([date])
+}
+
+model StaffAttendance {
+  id         String           @id @default(cuid())
+  teacherId  String
+  teacher    Teacher          @relation(fields: [teacherId], references: [id])
+  date       DateTime
+  status     AttendanceStatus
+  createdAt  DateTime         @default(now())
+
+  @@unique([teacherId, date])
+}
+
+// ============================================================
+// TIMETABLE
+// ============================================================
+
+model TimetableEntry {
+  id        String  @id @default(cuid())
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id])
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id])
+  dayOfWeek Int     // 0=Sunday ... 6=Saturday
+  startTime String  // "08:00"
+  endTime   String  // "08:45"
+  room      String?
+
+  @@index([sectionId, dayOfWeek])
+}
+
+// ============================================================
+// SYLLABUS & HOMEWORK
+// ============================================================
+
+model SyllabusItem {
+  id         String   @id @default(cuid())
+  subjectId  String
+  subject    Subject  @relation(fields: [subjectId], references: [id])
+  title      String
+  description String?
+  isCompleted Boolean @default(false)
+  plannedDate DateTime?
+  completedDate DateTime?
+}
+
+model Homework {
+  id          String   @id @default(cuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  sectionId   String
+  section     Section  @relation(fields: [sectionId], references: [id])
+  teacherId   String
+  teacher     Teacher  @relation(fields: [teacherId], references: [id])
+  title       String
+  description String?
+  dueDate     DateTime
+  attachmentUrl String?
+  createdAt   DateTime @default(now())
+}
+
+// ============================================================
+// ASSESSMENTS (Quizzes / Exams) + GRADING WORKFLOW
+// ============================================================
+
+model Assessment {
+  id          String         @id @default(cuid())
+  title       String
+  type        AssessmentType
+  subjectId   String
+  subject     Subject        @relation(fields: [subjectId], references: [id])
+  sectionId   String
+  section     Section        @relation(fields: [sectionId], references: [id])
+  createdById String
+  createdBy   Teacher        @relation(fields: [createdById], references: [id])
+  maxScore    Float
+  scheduledAt DateTime?
+  durationMins Int?
+  datesheetDate DateTime?     // exam date/time, shown on the class datesheet
+  instructions String?
+  createdAt   DateTime       @default(now())
+
+  submissions Submission[]
+
+  @@index([subjectId])
+  @@index([sectionId])
+  @@index([type])
+}
+
+model Submission {
+  id           String            @id @default(cuid())
+  assessmentId String
+  assessment   Assessment        @relation(fields: [assessmentId], references: [id])
+  studentId    String
+  student      Student           @relation(fields: [studentId], references: [id])
+  status       SubmissionStatus  @default(NOT_SUBMITTED)
+  submittedAt  DateTime?
+  answerUrl    String?           // file/text submission
+  score        Float?
+  remarks      String?
+  gradedById   String?
+  gradedBy     Teacher?          @relation("GradedByTeacher", fields: [gradedById], references: [id])
+  gradedAt     DateTime?
+
+  gradeHistory GradeHistory[]
+
+  @@unique([assessmentId, studentId])
+  @@index([status])
+}
+
+// Audit trail every time a grade is changed after initial grading
+model GradeHistory {
+  id           String     @id @default(cuid())
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id])
+  oldScore     Float?
+  newScore     Float?
+  changedById  String     // teacher userId
+  changedAt    DateTime   @default(now())
+  reason       String?
+}
+
+// ============================================================
+// FEES
+// ============================================================
+
+model FeeStructure {
+  id        String @id @default(cuid())
+  className String
+  amount    Float
+  frequency String // "Monthly", "Annual", "One-time"
+  category  String // "Tuition", "Transport", "Admission"
+
+  vouchers  FeeVoucher[]
+}
+
+model FeeVoucher {
+  id             String           @id @default(cuid())
+  studentId      String
+  student        Student          @relation(fields: [studentId], references: [id])
+  feeStructureId String
+  feeStructure   FeeStructure     @relation(fields: [feeStructureId], references: [id])
+  sessionId      String
+  session        Session          @relation(fields: [sessionId], references: [id])
+  amountDue      Float
+  amountPaid     Float            @default(0)
+  status         FeeVoucherStatus @default(UNPAID)
+  dueDate        DateTime
+  period         String?          // e.g. "August 2026" — identifies which month's
+                                   // voucher this is, so bulk monthly generation
+                                   // never creates a duplicate for the same month.
+  paidAt         DateTime?
+  createdAt      DateTime         @default(now())
+
+  payments Payment[]
+
+  @@unique([studentId, feeStructureId, period])
+  @@index([studentId])
+  @@index([status])
+}
+
+model Payment {
+  id            String     @id @default(cuid())
+  feeVoucherId  String
+  feeVoucher    FeeVoucher @relation(fields: [feeVoucherId], references: [id])
+  amount        Float
+  method        String     // "Card", "Bank Transfer", "Cash"
+  transactionRef String?
+  paidAt        DateTime   @default(now())
+}
+
+// ============================================================
+// CHAT / COMMUNICATION
+// ============================================================
+
+model ChatThread {
+  id        String         @id @default(cuid())
+  type      ChatThreadType
+  createdAt DateTime       @default(now())
+
+  participants ChatThreadParticipant[]
+  messages     Message[]
+}
+
+model ChatThreadParticipant {
+  id        String     @id @default(cuid())
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id])
+  teacherId String?
+  teacher   Teacher?   @relation(fields: [teacherId], references: [id])
+  studentId String?
+  student   Student?   @relation(fields: [studentId], references: [id])
+  parentId  String?
+  parent    Parent?    @relation(fields: [parentId], references: [id])
+
+  @@unique([threadId, teacherId, studentId, parentId])
+}
+
+model Message {
+  id        String     @id @default(cuid())
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id])
+  senderId  String
+  sender    User       @relation("MessageSender", fields: [senderId], references: [id])
+  content   String
+  sentAt    DateTime   @default(now())
+  readAt    DateTime?
+}
+
+// ============================================================
+// NOTIFICATIONS
+// ============================================================
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  link      String?
+
+  @@index([userId, isRead])
+}
+
+// ============================================================
+// AUDIT LOG (every meaningful change, who did it, when)
+// ============================================================
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation("ActorLogs", fields: [actorId], references: [id])
+  action     String   // "CREATE_STUDENT", "GRADE_SUBMISSION", "DELETE_FEE_VOUCHER"
+  entityType String   // "Student", "Submission", etc.
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+}
